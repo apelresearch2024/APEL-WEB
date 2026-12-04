@@ -160,7 +160,7 @@ export default function HomeContent() {
             </p>
             <p className="mt-5 flex max-w-lg items-start gap-2.5 text-sm leading-relaxed text-slate-600">
               <LuMapPin aria-hidden="true" size={19} className="mt-0.5 shrink-0 text-[#15428a]" />
-              Room 215, Power Electronics Lab Block, Department of Electrical Engineering,
+              Office 218A, East Block, Department of Electrical Engineering,
               IIT Roorkee, Uttarakhand 247667
             </p>
           </section>
@@ -181,14 +181,13 @@ export default function HomeContent() {
               />
               <div className="min-w-0 space-y-1">
                 <h3 className="text-lg font-semibold text-[#0b1b3d]">Prof. Satish S. Belkhode</h3>
-                <p className="text-sm text-slate-600">Assistant Professor, Electrical Engineering</p>
-                <p className="text-sm text-slate-600">B.Tech (COEP) · M.Tech (NITW) · Ph.D. (IIT Bombay)</p>
+                <p className="text-sm text-slate-600">Assistant Professor, Department of Electrical Engineering, IIT Roorkee</p>
               </div>
             </div>
             <div className="mt-4 grid justify-items-start gap-2 text-sm text-[#15428a]">
               <a href="mailto:satish.belkhode@ee.iitr.ac.in" className={`flex items-center gap-2 rounded underline-offset-4 hover:underline ${focusClass}`}>
                 <LuMail aria-hidden="true" size={17} className="shrink-0" />
-                <span className="break-all">satish.belkhode@ee.iitr.ac.in</span>
+                <span className="break-all">satish.belkhode[at]ee.iitr.ac.in</span>
               </a>
               <a href="tel:+911332285843" className={`flex items-center gap-2 rounded underline-offset-4 hover:underline ${focusClass}`}>
                 <LuPhone aria-hidden="true" size={17} className="shrink-0" />

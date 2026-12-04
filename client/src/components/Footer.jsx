@@ -21,9 +21,9 @@ const Footer = () => {
         <div className="space-y-2.5">
           <h4 className="font-bold text-sm sm:text-base tracking-wide text-white">Contact</h4>
           <div className="text-slate-400 space-y-1 font-light text-[13px]">
-            <p className="hover:text-white cursor-pointer transition-colors">satish.belkhode@ee.iitr.ac.in</p>
+            <a href="mailto:satish.belkhode@ee.iitr.ac.in" className="inline-block hover:text-white transition-colors">satish.belkhode[at]ee.iitr.ac.in</a>
             <p>+91-1332285843</p>
-            <p>Room 215, EE Dept. Block</p>
+            <p>Office 218A, East Block, Department of Electrical Engineering, IIT Roorkee</p>
           </div>
         </div>
 
