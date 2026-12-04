@@ -8,6 +8,8 @@ const PhotoSchema = new mongoose.Schema({
   driveId: {
     type: String,
   },
+  caption: { type: String, trim: true, maxlength: 120 },
+  category: { type: String, enum: ['facility', 'lab-life'] },
   date: {
     type: Date,
     default: Date.now,

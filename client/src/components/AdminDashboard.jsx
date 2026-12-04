@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Upload, FileText } from 'lucide-react';
+import { prepareGalleryPhoto } from '../utils/prepareGalleryPhoto';
 const AdminDashboard = () => {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);;
@@ -84,17 +85,8 @@ const AdminDashboard = () => {
     year: new Date().getFullYear(),
     link: ''
   };
-  const [imageForm, setImageForm] = useState({
-    file: null,
-    previewUrl: '',
-    caption: ''
-  });
-  const [photosList, setPhotosList] = useState([
-    {
-      url: '',
-      date: new Date().toISOString()
-    }
-  ]);
+  const [imageForm, setImageForm] = useState({ file: null, previewUrl: '', caption: '', category: 'facility' });
+  const [photosList, setPhotosList] = useState([]);
   // State Management Hooks
   const [scholarForm, setScholarForm] = useState(initialScholarState);
   const [ongoingForm, setOngoingForm] = useState(initialOngoingState);
@@ -105,6 +97,12 @@ const AdminDashboard = () => {
   const [publicationForm, setPublicationForm] = useState(initialPublicationState);
 
   const galleryInputRef = React.useRef(null);
+  useEffect(() => {
+    const url = imageForm.previewUrl;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [imageForm.previewUrl]);
   // Security Verification
   useEffect(() => {
     if (!token) {
@@ -475,33 +473,29 @@ const AdminDashboard = () => {
     }
 
     setLoading(true);
-    const formData = new FormData();
-    formData.append('image', imageForm.file);
-
     try {
+      const photo = await prepareGalleryPhoto(imageForm.file);
+      const formData = new FormData();
+      formData.append('image', photo);
+      formData.append('caption', imageForm.caption.trim());
+      formData.append('category', imageForm.category);
+
       const res = await fetch(`${API_BASE}/photos/upload`, {
         method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
-
       const result = await res.json();
 
-      if (res.ok && result.success) {
-        toast.success("Image uploaded and published successfully!");
-
-        // Prepend newly uploaded item to the existing list
-        setPhotosList([result.data, ...photosList]);
-
-        // Reset staging states
-        setImageForm({ file: null, previewUrl: '' });
-        if (galleryInputRef.current) {
-          galleryInputRef.current.value = '';
-        }
-      } else {
-        toast.error(result.message || "Upload processing error from server.");
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || 'Could not upload the photo.');
       }
+
+      toast.success('Photo added to the public gallery.');
+      setPhotosList((current) => [result.data, ...current]);
+      setImageForm({ file: null, previewUrl: '', caption: '', category: 'facility' });
     } catch (err) {
-      toast.error("Connection error: Unable to complete upload to cloud backend.");
+      toast.error(err.message || 'Could not upload the photo.');
     } finally {
       setLoading(false);
     }
@@ -578,15 +572,9 @@ const AdminDashboard = () => {
       const resData = await response.json();
       toast.dismiss(loadingToast);
 
-      if (response.ok || resData.success) {
-        toast.success(resData.message || 'Asset permanently removed.');
-
-        // 3. Force state synchronization so the user interface updates dynamically
-        if (typeof fetchAllData === 'function') {
-          fetchAllData();
-        } else if (typeof setPhotos === 'function') {
-          setPhotos((prev) => prev.filter((item) => item._id !== photoId));
-        }
+      if (response.ok && resData.success) {
+        toast.success(resData.message || 'Photo removed.');
+        setPhotosList((current) => current.filter((item) => item._id !== photoId));
       } else {
         toast.error(resData.message || 'Server rejected removal sequence.');
       }
@@ -1058,7 +1046,9 @@ const AdminDashboard = () => {
                             <>
                               <input
                                 type="file"
-                                accept="image/*"
+                                accept="image/jpeg,image/png,image/webp"
+                                aria-label="Choose a gallery photo"
+                                disabled={loading}
                                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                                 onChange={(e) => setScholarForm({ ...scholarForm, imageFile: e.target.files[0] })}
                               />
@@ -2449,7 +2439,7 @@ const AdminDashboard = () => {
                 <div className="bg-white border border-slate-200/80 rounded-xl p-4 sm:p-6 shadow-sm max-w-md mx-auto lg:mx-0">
                   <div className="border-b pb-3 mb-4">
                     <h3 className="text-lg font-bold text-[#0b1b3d]">Upload Gallery Media</h3>
-                    <p className="text-xs text-slate-400 font-medium mt-0.5">Add new facility photography directly to the homepage carousel feed.</p>
+                    <p className="text-xs text-slate-400 font-medium mt-0.5">Add a facility, team, or get-together photo to the public homepage. A smaller web copy is prepared automatically.</p>
                   </div>
 
                   <form
@@ -2468,15 +2458,18 @@ const AdminDashboard = () => {
                               <input
                                 type="file"
                                 ref={galleryInputRef}
-                                accept="image/*"
+                                accept="image/jpeg,image/png,image/webp"
+                                aria-label="Choose a gallery photo"
+                                disabled={loading}
                                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                                 onChange={(e) => {
                                   const selectedFile = e.target.files[0];
                                   if (selectedFile) {
-                                    setImageForm({
+                                    setImageForm((current) => ({
+                                      ...current,
                                       file: selectedFile,
                                       previewUrl: URL.createObjectURL(selectedFile)
-                                    });
+                                    }));
                                   }
                                 }}
                               />
@@ -2489,8 +2482,9 @@ const AdminDashboard = () => {
                               <img src={imageForm.previewUrl} alt="Staged Preview" className="w-full h-full object-contain rounded-lg" />
                               <button
                                 type="button"
+                                disabled={loading}
                                 onClick={() => {
-                                  setImageForm({ file: null, previewUrl: '' });
+                                  setImageForm((current) => ({ ...current, file: null, previewUrl: '' }));
                                   if (galleryInputRef.current) galleryInputRef.current.value = '';
                                 }}
                                 className="absolute top-1 right-1 bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded-md text-[10px] font-bold shadow-md cursor-pointer z-20 transition-all"
@@ -2502,13 +2496,37 @@ const AdminDashboard = () => {
                         </div>
                       </div>
 
+                      <label className="grid gap-1 text-sm font-medium text-slate-700">
+                        Photo category
+                        <select
+                          value={imageForm.category}
+                          disabled={loading}
+                          onChange={(event) => setImageForm((current) => ({ ...current, category: event.target.value }))}
+                          className="rounded-md border border-slate-300 bg-white p-2"
+                        >
+                          <option value="facility">Lab facilities</option>
+                          <option value="lab-life">Team, outing, or get-together</option>
+                        </select>
+                      </label>
+                      <label className="grid gap-1 text-sm font-medium text-slate-700">
+                        Caption
+                        <input
+                          value={imageForm.caption}
+                          disabled={loading}
+                          onChange={(event) => setImageForm((current) => ({ ...current, caption: event.target.value }))}
+                          maxLength={120}
+                          required
+                          className="rounded-md border border-slate-300 p-2"
+                        />
+                      </label>
+
                       <div className="pt-2">
                         <button
                           type="submit"
-                          disabled={loading || !imageForm.file}
+                          disabled={loading || !imageForm.file || !imageForm.caption.trim()}
                           className="bg-[#0b1b3d] hover:bg-[#112754] text-white px-6 py-2.5 rounded-lg text-xs font-bold tracking-wide uppercase w-full shadow transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         >
-                          {loading ? 'Processing Upload Stream...' : 'Publish to Public Slide Feed'}
+                          {loading ? 'Preparing photo…' : 'Publish photo to homepage'}
                         </button>
                       </div>
                     </div>

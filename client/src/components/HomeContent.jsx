@@ -1,257 +1,238 @@
-import React, { useState, useEffect } from 'react';
-import { LuMapPin, LuMail, LuPhone, LuChevronLeft, LuChevronRight } from 'react-icons/lu';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import {
+  LuBookOpen, LuCircuitBoard, LuFlaskConical,
+  LuMail, LuMapPin, LuPhone, LuUsers, LuZap,
+} from 'react-icons/lu';
+import { Link } from 'react-router-dom';
 import piImage from '../assets/APEL_PI.jpeg';
-import toast from 'react-hot-toast';
+import GallerySlider from './GallerySlider';
+import featuredGallery from './featuredGallery.json';
 
-const HomeContent = () => {
+const apiBase = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+
+const researchAreas = [
+  {
+    title: 'Power conversion',
+    description: 'High-efficiency switched-mode and resonant converters, wide-bandgap SiC and GaN devices, and advanced gate drivers.',
+    icon: LuCircuitBoard,
+  },
+  {
+    title: 'Electric mobility',
+    description: 'EV charging infrastructure, vehicle-to-grid and vehicle-to-home systems, wireless power transfer, and motor drives.',
+    icon: LuZap,
+  },
+  {
+    title: 'Grid and renewable energy',
+    description: 'Grid-interactive power converters and power electronic systems for integrating renewable energy.',
+    icon: LuFlaskConical,
+  },
+];
+
+const labLinks = [
+  { to: '/ongoing-projects', label: 'Ongoing projects', icon: LuFlaskConical },
+  { to: '/completed-projects', label: 'Completed projects', icon: LuFlaskConical },
+  { to: '/publications', label: 'Publications', icon: LuBookOpen },
+  { to: '/scholars', label: 'Team', icon: LuUsers },
+];
+
+const focusClass = 'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#15428a]';
+
+function photoUrl(value, width = 720) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+
+  try {
+    const url = new URL(value, new URL('/', new URL(apiBase, window.location.origin)));
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+
+    if (url.hostname === 'drive.google.com') {
+      const fileId = url.pathname.match(/\/d\/([\w-]+)/)?.[1] || url.searchParams.get('id');
+      if (fileId && /^[\w-]+$/.test(fileId)) {
+        return `https://lh3.googleusercontent.com/d/${fileId}=w${width}`;
+      }
+    }
+
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+async function loadItems(path, signal) {
+  const response = await fetch(`${apiBase}/${path}`, { signal });
+  if (!response.ok) throw new Error(`Could not load ${path}`);
+
+  const result = await response.json();
+  return result.success && Array.isArray(result.data) ? result.data : [];
+}
+
+export default function HomeContent() {
   const [announcements, setAnnouncements] = useState([]);
-  const [loadingAnnouncements, setLoadingAnnouncements] = useState(true);
-
   const [photos, setPhotos] = useState([]);
-  const [loadingPhotos, setLoadingPhotos] = useState(true);
-  const [currentSlide, setCurrentSlide] = useState(0);
-
-  const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
-  const navigate = useNavigate();
+  const [failedPhotos, setFailedPhotos] = useState([]);
 
   useEffect(() => {
-    const fetchLiveGallery = async () => {
-      try {
-        const res = await fetch(`${API_BASE}/photos`);
-        const result = await res.json();
+    const controller = new AbortController();
+    const { signal } = controller;
 
-        if (result.success && result.data.length > 0) {
-          const processedPhotos = result.data.map(img => ({
-            ...img,
-            // Only prepend API_BASE if it's a relative path (doesn't start with http)
-            url: img.url.startsWith('http')
-              ? img.url
-              : `${API_BASE.replace('/api', '')}${img.url}`
+    loadItems('photos', signal)
+      .then((items) => {
+        if (!signal.aborted) {
+          setPhotos(items.flatMap((item) => {
+            const url = photoUrl(item?.url);
+            return url ? [{ ...item, url, largeUrl: photoUrl(item.largeUrl || item.url, 1600) || url }] : [];
           }));
-          setPhotos(processedPhotos);
         }
-      } catch (err) {
-        console.error("Could not fetch media library.");
-      } finally {
-        setLoadingPhotos(false);
-      }
-    };
-    fetchLiveGallery();
-  }, [API_BASE]);
+      })
+      .catch(() => {});
 
-  // 2. Fetch Announcements
-  useEffect(() => {
-    const fetchAnnouncements = async () => {
-      try {
-        const res = await fetch(`${API_BASE}/announcements`);
-        const result = await res.json();
-        if (result.success) {
-          setAnnouncements(result.data || []);
-        }
-      } catch (err) {
-        toast.error('Unable to load announcements.');
-      } finally {
-        setLoadingAnnouncements(false);
-      }
-    };
-    fetchAnnouncements();
-  }, [API_BASE]);
+    loadItems('announcements', signal)
+      .then((items) => {
+        if (!signal.aborted) setAnnouncements(items.filter(Boolean));
+      })
+      .catch(() => {});
 
-  // 3. Automatic Image Carousel Timer (Every 5 seconds)
-  useEffect(() => {
-    if (photos.length <= 1) return;
-    const interval = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % photos.length);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [photos]);
+    return () => controller.abort();
+  }, []);
 
-  const nextSlide = () => setCurrentSlide((prev) => (prev + 1) % photos.length);
-  const prevSlide = () => setCurrentSlide((prev) => (prev - 1 + photos.length) % photos.length);
+  const categorizedPhotos = photos.filter(({ category }) => category);
+  const legacyPhotos = photos.filter(({ category }) => !category);
+  const availablePhotos = [...categorizedPhotos, ...featuredGallery, ...legacyPhotos]
+    .filter(({ url }) => !failedPhotos.includes(url));
+  const facilityPhotos = availablePhotos.filter(({ category }) => category !== 'lab-life').slice(0, 5);
+  const labLifePhotos = availablePhotos.filter(({ category }) => category === 'lab-life').slice(0, 2);
+  const isDesignPreview = import.meta.env.VITE_GALLERY_DESIGN_PREVIEW === 'true';
+  const galleries = [
+    { title: 'Hardware and designs', photos: facilityPhotos },
+    { title: 'Lab life', photos: labLifePhotos },
+  ].filter(({ photos: galleryPhotos }) => isDesignPreview || galleryPhotos.length > 0);
+
+  function hideFailedPhoto(url) {
+    setFailedPhotos((failed) => [...failed, url]);
+  }
 
   return (
-    <div className="w-full bg-white text-slate-800 font-sans antialiased flex flex-col min-h-screen">
-
-      {/* MAIN CONTENT AREA */}
-      <div className="max-w-7xl mx-auto px-6 py-12 md:py-14 flex-grow w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 md:gap-16">
-
-          {/* ================= LEFT COLUMN ================= */}
-          <div className="lg:col-span-2 space-y-8">
-
-            {/* About Section */}
-            <div className="space-y-4">
-              <h3 className="text-xl md:text-2xl font-serif font-bold text-[#0b1b3d] border-b-2 border-slate-100 pb-3">
-                About the Lab
-              </h3>
-
-              <div className="text-sm md:text-[14.5px] text-slate-600 leading-relaxed space-y-5 text-justify font-normal">
-                <p>
-                  The Applied Power Electronics Laboratory (APEL) at IIT Roorkee is a premier research group under the
-                  Department of Electrical Engineering, led by <strong className="text-slate-900 font-semibold">Prof. Satish Shamsunder Belkhode</strong>.
-                  Founded in 2024, the lab has grown into one of India's foremost institutions for research in switched-mode power conversion,
-                  resonant converters, and electric vehicle power electronics.
-                </p>
-                <p>
-                  The Applied Power Electronics Lab (APEL) at IIT Roorkee focuses on the design, control, and implementation of high-efficiency power electronic systems. Our work spans EV charging infrastructure (V2G/V2H), wide-bandgap device-based converters, advanced gate drivers, BMS power stages, and grid-interactive renewable energy systems. We aim to bridge cutting-edge research with industrial applications for real-world impact.
-                </p>
+    <div className="bg-white text-slate-800">
+      <section id="research" aria-labelledby="research-heading" className="scroll-mt-24 bg-slate-50">
+        <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
+          <h2 id="research-heading" className="font-serif text-3xl font-bold text-[#0b1b3d] sm:text-4xl">
+            Research at APEL
+          </h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {researchAreas.map(({ title, description, icon: Icon }) => (
+              <div key={title} className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+                <Icon aria-hidden="true" className="mb-4 text-[#15428a]" size={25} />
+                <h3 className="text-lg font-semibold text-[#0b1b3d]">{title}</h3>
+                <p className="mt-2 text-base leading-relaxed text-slate-600">{description}</p>
               </div>
-            </div>
-
-            {/* Dynamic Image Slideshow Container */}
-            <div className="space-y-3 pt-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[#bfa15f]">
-                Laboratory Gallery & Facilities
-              </h4>
-
-              <div className="relative w-full h-64 sm:h-80 md:h-96 bg-slate-900 rounded-lg overflow-hidden group border border-slate-200/60 shadow-md">
-                {loadingPhotos ? (
-                  <div className="w-full h-full flex items-center justify-center text-sm text-slate-400 bg-slate-50 italic">
-                    Loading facility assets...
-                  </div>
-                ) : photos.length === 0 ? (
-                  <div className="w-full h-full flex items-center justify-center text-sm text-slate-400 bg-slate-50 italic">
-                    No facility media uploaded yet.
-                  </div>
-                ) : (
-                  <>
-                    {/* <img
-                      src={photos[currentSlide].url.includes('drive.google.com')
-                        ? `https://lh3.googleusercontent.com/d/${photos[currentSlide].url.split('/d/')[1].split('/')[0]}=w800`
-                        : photos[currentSlide].url
-                      }
-                      alt="APEL Laboratory Facility"
-                      className="w-full h-full object-cover object-center transition-all duration-700 ease-in-out"
-                      onError={(e) => {
-                        e.target.src = none;
-                      }}
-                    /> */}
-                    <img
-                      src={photos[currentSlide].url.includes('drive.google.com')
-                        ? `https://lh3.googleusercontent.com/d/${photos[currentSlide].url.split('/d/')[1].split('/')[0]}=w800`
-                        : photos[currentSlide].url
-                      }
-                      alt="Gallery"
-                      onError={(e) => {
-                        console.log("Failed:", e.target.src);
-                      }}
-                    />
-                    {/* Left/Right Directional Controls */}
-                    {photos.length > 1 && (
-                      <>
-                        <button
-                          onClick={prevSlide}
-                          className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white text-slate-800 p-2 rounded-full shadow-lg transition-all opacity-0 group-hover:opacity-100 flex items-center justify-center z-10 cursor-pointer"
-                        >
-                          <LuChevronLeft size={18} />
-                        </button>
-                        <button
-                          onClick={nextSlide}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-white text-slate-800 p-2 rounded-full shadow-lg transition-all opacity-0 group-hover:opacity-100 flex items-center justify-center z-10 cursor-pointer"
-                        >
-                          <LuChevronRight size={18} />
-                        </button>
-
-                        {/* Navigation Dots */}
-                        <div className="absolute bottom-4 right-4 flex space-x-1.5 bg-slate-900/40 backdrop-blur-xs px-2.5 py-1.5 rounded-full z-10">
-                          {photos.map((_, index) => (
-                            <button
-                              key={index}
-                              onClick={() => setCurrentSlide(index)}
-                              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${index === currentSlide ? 'w-5 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'
-                                }`}
-                            />
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Laboratory Location Footer */}
-            <div className="flex items-start space-x-2.5 text-xs md:text-sm text-slate-500 font-normal pt-2 border-t border-slate-100">
-              <LuMapPin className="text-[#15428a] text-lg flex-shrink-0 mt-0.5" />
-              <span>Room 215, Power Electronics Lab Block, Department of Electrical Engineering, IIT Roorkee — 247 667, Uttarakhand, India</span>
-            </div>
+            ))}
           </div>
+          <nav aria-label="Explore the lab" className="mt-6">
+            <ul className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-4">
+              {labLinks.map(({ to, label, icon: Icon }) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    className={`flex h-full min-h-12 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-[#15428a] hover:border-blue-300 hover:bg-blue-50 sm:gap-3 sm:px-4 sm:text-base ${focusClass}`}
+                  >
+                    <Icon aria-hidden="true" className="shrink-0" size={18} />
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          {galleries.length > 0 && (
+            <a href="#lab-gallery" className={`mt-5 inline-block rounded text-sm font-semibold text-[#15428a] underline underline-offset-4 ${focusClass}`}>
+              View lab gallery
+            </a>
+          )}
+        </div>
+      </section>
 
-          {/* ================= RIGHT COLUMN ================= */}
-          <div className="space-y-8">
+      <div className="mx-auto grid max-w-7xl gap-8 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-14">
+        <div className="space-y-9">
+          <section aria-labelledby="about-heading">
+            <h2 id="about-heading" className="font-serif text-3xl font-bold text-[#0b1b3d]">About the Lab</h2>
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
+              Established in 2024 in the Department of Electrical Engineering at IIT Roorkee, APEL is led by
+              Prof. Satish Shamsunder Belkhode. The lab designs, controls, and implements power
+              electronic systems, with an emphasis on translating research into industrial applications.
+            </p>
+            <p className="mt-5 flex max-w-lg items-start gap-2.5 text-sm leading-relaxed text-slate-600">
+              <LuMapPin aria-hidden="true" size={19} className="mt-0.5 shrink-0 text-[#15428a]" />
+              Room 215, Power Electronics Lab Block, Department of Electrical Engineering,
+              IIT Roorkee, Uttarakhand 247667
+            </p>
+          </section>
 
-            {/* 1. Principal Investigator Box */}
-            <div className="bg-[#f4f6f9] border border-slate-200/60 p-5 rounded-sm">
-              <h4 className="text-[#0b1b3d] font-serif font-bold text-base mb-4 tracking-wide">
-                Principal Investigator
-              </h4>
-              <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-start space-y-4 sm:space-y-0 lg:space-y-4 xl:space-y-0 sm:space-x-5 lg:space-x-0 xl:space-x-5">
-                <img
-                  src={piImage}
-                  alt="Prof. Satish Belkhode"
-                  className="w-24 h-24 object-cover rounded-sm border border-slate-200 flex-shrink-0"
-                />
-                <div className="space-y-1 min-w-0">
-                  <h5 className="text-base font-bold text-slate-900 leading-tight truncate">Prof. Satish S. Belkhode</h5>
-                  <p className="text-xs text-slate-500 font-medium">Assistant Professor, Dept. of Electrical Engineering</p>
-                  <p className="text-[11px] text-slate-400 leading-tight">B.Tech (COEP) • M.Tech (NITW) • Ph.D. (IIT Bombay)</p>
-
-                  <div className="flex flex-col space-y-1 pt-2 text-slate-600 text-xs font-normal">
-                    <a href="mailto:satish.belkhode@ee.iitr.ac.in" className="flex items-center space-x-1.5 hover:text-[#15428a] group transition-colors">
-                      <LuMail className="text-slate-400 group-hover:text-[#15428a] flex-shrink-0" />
-                      <span className="truncate text-[11.5px]">satish.belkhode[at]ee.iitr.ac.in</span>
-                    </a>
-                    <div className="flex items-center space-x-1.5">
-                      <LuPhone className="text-slate-400 flex-shrink-0" />
-                      <span className="text-[11.5px]">+91-1332285843</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 2. Announcements Feed */}
-            <div className="space-y-4">
-              <h3 className="text-xl md:text-2xl font-serif font-bold text-[#0b1b3d] border-b-2 border-slate-100 pb-3">
-                Announcements & News
-              </h3>
-
-              <div className="divide-y divide-slate-100 overflow-y-auto max-h-[380px] pr-2 space-y-1 scrollbar-thin">
-                {loadingAnnouncements ? (
-                  <p className="text-sm text-slate-500 italic">Loading updates...</p>
-                ) : announcements.length === 0 ? (
-                  <p className="text-sm text-slate-500 py-2">No new announcements at this time.</p>
-                ) : (
-                  announcements.map((item) => (
-                    <div key={item._id} className="py-3.5 first:pt-0 last:pb-4 group">
-                      <span className="text-[11px] font-bold text-[#bfa15f] tracking-wider uppercase block mb-1">
-                        {new Date(item.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                      </span>
-                      <p className="text-xs md:text-[13.5px] text-slate-600 font-normal leading-normal group-hover:text-[#15428a] cursor-pointer transition-all">
-                        <strong className="text-slate-800">{item.title}:</strong> {item.description}
-                      </p>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              {/* View All Announcements Button */}
-              <button
-                onClick={() => navigate('/announcements')}
-                className="w-full border border-slate-700 hover:bg-slate-50 text-xs font-medium text-[#0b1b3d] py-2.5 rounded-sm transition-all tracking-wide cursor-pointer"
-              >
-                View All Announcements
-              </button>
-            </div>
-
-          </div> {/* End Right Column */}
 
         </div>
+
+        <div className="space-y-8">
+          <section aria-labelledby="pi-heading" className="rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-6">
+            <h2 id="pi-heading" className="font-serif text-2xl font-bold text-[#0b1b3d]">Principal Investigator</h2>
+            <div className="mt-4 flex flex-wrap items-start gap-4">
+              <img
+                src={piImage}
+                alt="Prof. Satish Belkhode"
+                width="88"
+                height="88"
+                className="h-[88px] w-[88px] rounded-lg border border-slate-200 object-cover"
+              />
+              <div className="min-w-0 space-y-1">
+                <h3 className="text-lg font-semibold text-[#0b1b3d]">Prof. Satish S. Belkhode</h3>
+                <p className="text-sm text-slate-600">Assistant Professor, Electrical Engineering</p>
+                <p className="text-sm text-slate-600">B.Tech (COEP) · M.Tech (NITW) · Ph.D. (IIT Bombay)</p>
+              </div>
+            </div>
+            <div className="mt-4 grid justify-items-start gap-2 text-sm text-[#15428a]">
+              <a href="mailto:satish.belkhode@ee.iitr.ac.in" className={`flex items-center gap-2 rounded underline-offset-4 hover:underline ${focusClass}`}>
+                <LuMail aria-hidden="true" size={17} className="shrink-0" />
+                <span className="break-all">satish.belkhode@ee.iitr.ac.in</span>
+              </a>
+              <a href="tel:+911332285843" className={`flex items-center gap-2 rounded underline-offset-4 hover:underline ${focusClass}`}>
+                <LuPhone aria-hidden="true" size={17} className="shrink-0" />
+                +91-1332285843
+              </a>
+            </div>
+          </section>
+
+          {announcements.length > 0 && (
+            <section aria-labelledby="news-heading">
+              <h2 id="news-heading" className="font-serif text-2xl font-bold text-[#0b1b3d]">Announcements &amp; news</h2>
+              <ul className="mt-4 divide-y divide-slate-200">
+                {announcements.slice(0, 3).map((item) => (
+                  <li key={item._id} className="py-3 first:pt-0">
+                    <p className="text-sm text-slate-600">
+                      {new Date(item.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </p>
+                    <h3 className="mt-1 font-semibold text-[#0b1b3d]">{item.title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-600">{item.description}</p>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/announcements" className={`mt-3 inline-block rounded text-sm font-semibold text-[#15428a] underline underline-offset-4 ${focusClass}`}>
+                View all announcements
+              </Link>
+            </section>
+          )}
+        </div>
       </div>
+      {galleries.length > 0 && (
+        <section id="lab-gallery" aria-labelledby="gallery-heading" className="scroll-mt-24 border-t border-slate-200 bg-slate-50">
+          <div className="mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
+            <h2 id="gallery-heading" className="font-serif text-3xl font-bold text-[#0b1b3d]">
+              Lab gallery
+            </h2>
+            <div className="mt-6 grid gap-5 md:grid-cols-2">
+              {galleries.map(({ title, photos: galleryPhotos }) => (
+                <GallerySlider key={title} title={title} photos={galleryPhotos} onImageError={hideFailedPhoto} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
     </div>
   );
-};
-
-export default HomeContent;
+}

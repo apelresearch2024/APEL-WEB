@@ -1,155 +1,111 @@
-import React, { useState, useEffect } from 'react';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { LuLogIn, LuMenu, LuX, LuLogOut } from 'react-icons/lu';
-import apelLogo from '../assets/APEL_Logo.jpeg';
+import { useEffect, useRef, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { LuMenu, LuX } from 'react-icons/lu';
 
-const Navbar = () => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const navigate = useNavigate();
+const publicLinks = [
+  { to: '/', label: 'Home' },
+  { to: '/ongoing-projects', label: 'Ongoing projects' },
+  { to: '/completed-projects', label: 'Completed projects' },
+  { to: '/publications', label: 'Publications' },
+  { to: '/scholars', label: 'Team' },
+  { to: '/achievements', label: 'Achievements' },
+  { to: '/hiring', label: 'Hiring' },
+];
+
+const adminLinks = [
+  { to: '/admin/dashboard', label: 'Dashboard' },
+  { to: '/admin/applicationsDashboard', label: 'Applications' },
+];
+
+const focusClass = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
+const navLinkClass = ({ isActive }) =>
+  `flex min-h-11 items-center rounded px-2.5 text-sm font-medium ${focusClass} ${
+    isActive ? 'bg-white/10 text-amber-200' : 'text-slate-200 hover:bg-white/10 hover:text-white'
+  }`;
+
+export default function Navbar() {
+  const [openMenuAt, setOpenMenuAt] = useState(null);
+  const menuButton = useRef(null);
   const location = useLocation();
+  const navigate = useNavigate();
+  const isOpen = openMenuAt === location.key;
+  const isLoggedIn = Boolean(localStorage.getItem('adminToken'));
+  const links = isLoggedIn
+    ? [...publicLinks, ...adminLinks]
+    : [...publicLinks, { to: '/admin-login', label: 'Admin login' }];
 
-  // Check login state every time the user shifts routes
-  useEffect(() => {
-    const token = localStorage.getItem('adminToken');
-    setIsLoggedIn(!!token);
-  }, [location]);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
-  const handleLogout = () => {
-    localStorage.removeItem('adminToken');
-    setIsLoggedIn(false);
-    setIsOpen(false);
-    navigate('/admin-login');
-  };
 
-  const getLinkClass = ({ isActive }) =>
-    isActive
-      ? "text-amber-400 border-b-2 border-amber-400 pb-0.5 transition-all font-semibold"
-      : "hover:text-amber-400 text-slate-300 transition-colors pb-0.5";
+  function logout() {
+    localStorage.removeItem('adminToken');
+    setOpenMenuAt(null);
+    navigate('/admin-login');
+  }
+
+  function closeOnEscape(event) {
+    if (event.key === 'Escape' && isOpen) {
+      setOpenMenuAt(null);
+      menuButton.current?.focus();
+    }
+  }
 
   return (
-    <div className="w-full sticky top-0 z-50 bg-[#0b1b3d] text-white font-sans antialiased shadow-md">
+    <header
+      className="sticky top-0 z-40 border-b border-white/10 bg-[#0b1b3d] text-white"
+      onKeyDown={closeOnEscape}
+    >
+      <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-8">
+        <NavLink
+          to="/"
+          end
+          aria-label="APEL home"
+          onClick={() => setOpenMenuAt(null)}
+          className={`flex shrink-0 items-center gap-3 rounded ${focusClass}`}
+        >
+          <img src="/apel-logo.webp" alt="" width="48" height="48" className="h-12 w-12 rounded-full bg-white object-contain" />
+          <span className="leading-tight">
+            <span className="block text-lg font-bold tracking-wide">APEL</span>
+            <span className="block text-sm text-slate-300">IIT Roorkee</span>
+          </span>
+        </NavLink>
 
-      {/* 1. TOP UTILITY STRIP */}
-      <div className="hidden lg:flex w-full bg-[#081530] text-[11px] px-8 py-1.5 justify-between items-center border-b border-slate-800/60 text-slate-400 font-normal tracking-wide">
-        <div>Indian Institute of Technology Roorkee — Department of Electrical Engineering</div>
-        <div className="tracking-wider">estd. 2014 • Roorkee, Uttarakhand</div>
-      </div>
+        <button
+          ref={menuButton}
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls="primary-navigation"
+          onClick={() => setOpenMenuAt(isOpen ? null : location.key)}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold hover:bg-white/10 xl:hidden ${focusClass}`}
+        >
+          {isOpen ? <LuX aria-hidden="true" size={20} /> : <LuMenu aria-hidden="true" size={20} />}
+          Menu
+        </button>
 
-      {/* 2. MAIN NAVIGATION CONTAINER */}
-      <div className="max-w-7xl mx-auto px-6 py-3.5 flex justify-between items-center">
-
-        {/* Left Side: Brand Logo */}
-        <div className="flex items-center space-x-3.5">
-          <img
-            src={apelLogo}
-            alt="APEL logo"
-            className="h-9 w-auto object-contain"
-          />
-          <div className="border-l border-slate-700 pl-3.5">
-            <div className="text-base font-bold tracking-wide leading-tight">IIT Roorkee | APEL Lab</div>
-            <div className="text-[10px] text-slate-400 uppercase tracking-widest font-medium mt-0.5">
-              Applied Power Electronics Laboratory
-            </div>
-          </div>
-        </div>
-
-        {/* Center: Dynamic Navigation Tabs */}
-        <nav className="hidden lg:flex">
-          <ul className="flex items-center space-x-4 xl:space-x-6 text-[12px] font-medium tracking-wide">
-            <li><NavLink to="/" end className={getLinkClass}>Home</NavLink></li>
-            <li><NavLink to="/scholars" className={getLinkClass}>Team</NavLink></li>
-            <li><NavLink to="/ongoing-projects" className={getLinkClass}>Ongoing Projects</NavLink></li>
-            <li><NavLink to="/completed-projects" className={getLinkClass}>Completed Projects</NavLink></li>
-            <li><NavLink to="/publications" className={getLinkClass}>Publications</NavLink></li>
-            <li><NavLink to="/achievements" className={getLinkClass}>Achievements</NavLink></li>
-            <li><NavLink to="/hiring" className={getLinkClass}>Hiring Portal</NavLink></li>
-
-            {/* Desktop Admin View Gates */}
-            {isLoggedIn && (
-              <li><NavLink to="/admin/dashboard" className={getLinkClass}>Dashboard</NavLink></li>
-            )}
-            {isLoggedIn && (
-              <li><NavLink to="/admin/applicationsDashboard" className={getLinkClass}>Applications <span className='mr-2'></span></NavLink></li>
-            )}
-          </ul>
-        </nav>
-
-        {/* Right Side Action Button (Dynamic Auth State) + Mobile Trigger Button */}
-        <div className="flex items-center space-x-4">
-
-          {/* Desktop Auth Actions */}
-          {isLoggedIn ? (
-            <button
-              onClick={handleLogout}
-              className="hidden sm:flex border border-red-500/40 hover:border-red-500 text-[11px] font-medium tracking-wide px-3.5 py-1.5 rounded-sm items-center space-x-2 transition-all bg-red-950/20 text-red-400"
-            >
-              <LuLogOut className="text-xs" />
-              <span>Logout</span>
-            </button>
-          ) : (
-            <NavLink
-              to="/admin-login"
-              className={({ isActive }) =>
-                `hidden sm:flex border text-[11px] font-medium tracking-wide px-3.5 py-1.5 rounded-sm items-center space-x-2 transition-all ${isActive
-                  ? "border-amber-400 bg-amber-500/10 text-amber-400 shadow-md"
-                  : "border-slate-600 hover:border-slate-300 text-slate-300 bg-[#0d1f44]/40"
-                }`
-              }
-            >
-              <LuLogIn className="text-xs" />
-              <span>Admin Login</span>
-            </NavLink>
-          )}
-
-          {/* Mobile Hamburger Control Trigger Button */}
-          <button
-            onClick={() => setIsOpen(!isOpen)}
-            className="lg:hidden block text-slate-200 hover:text-white transition-colors focus:outline-none p-1"
-            aria-label="Toggle Navigation Menu"
-          >
-            {isOpen ? <LuX className="text-2xl" /> : <LuMenu className="text-2xl" />}
-          </button>
-
-        </div>
-      </div>
-
-      {/* 3. DYNAMIC MOBILE MENU DROPDOWN OVERLAY */}
-      {isOpen && (
-        <div className="lg:hidden w-full bg-[#081530] border-t border-slate-800/80 px-6 py-4 shadow-inner">
-          <ul className="flex flex-col space-y-4 text-[13px] font-medium text-slate-300">
-            <li onClick={() => setIsOpen(false)}><NavLink to="/" end className={getLinkClass}>Home</NavLink></li>
-            <li onClick={() => setIsOpen(false)}><NavLink to="/scholars" className={getLinkClass}>Team</NavLink></li>
-            <li onClick={() => setIsOpen(false)}><NavLink to="/ongoing-projects" className={getLinkClass}>Ongoing Projects</NavLink></li>
-            <li onClick={() => setIsOpen(false)}><NavLink to="/completed-projects" className={getLinkClass}>Completed Projects</NavLink></li>
-            <li onClick={() => setIsOpen(false)}><NavLink to="/publications" className={getLinkClass}>Publications</NavLink></li>
-            <li onClick={() => setIsOpen(false)}><NavLink to="/achievements" className={getLinkClass}>Achievements</NavLink></li>
-            <li onClick={() => setIsOpen(false)}><NavLink to="/hiring" className={getLinkClass}>Hiring Portal</NavLink></li>
-
-            {isLoggedIn ? (
-              <>
-                <li onClick={() => setIsOpen(false)}><NavLink to="/admin/dashboard" className={getLinkClass}>Dashboard</NavLink></li>
-                <li onClick={() => setIsOpen(false)}><NavLink to="/admin/applicationsDashboard" className={getLinkClass}>Applications</NavLink></li>
-                <li className="border-t border-slate-800/60 pt-2">
-                  <button onClick={handleLogout} className="text-red-400 font-semibold flex items-center space-x-2 w-full text-left py-1">
-                    <LuLogOut className="text-sm" /> <span>Logout</span>
-                  </button>
-                </li>
-              </>
-            ) : (
-              <li onClick={() => setIsOpen(false)} className="border-t border-slate-800/60 pt-2">
-                <NavLink to="/admin-login" className="text-amber-400 font-semibold flex items-center space-x-2 py-1">
-                  <LuLogIn className="text-sm" /> <span>Admin Login Area</span>
+        <nav
+          id="primary-navigation"
+          aria-label="Main navigation"
+          className={`${isOpen ? 'block' : 'hidden'} absolute inset-x-0 top-full max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-b border-white/15 bg-[#0b1b3d] px-5 py-3 shadow-lg sm:px-8 xl:static xl:block xl:max-h-none xl:overflow-visible xl:border-0 xl:p-0 xl:shadow-none`}
+        >
+          <ul className="flex flex-col gap-1 xl:flex-row xl:flex-wrap xl:justify-end">
+            {links.map(({ to, label }) => (
+              <li key={to}>
+                <NavLink to={to} end={to === '/'} className={navLinkClass} onClick={() => setOpenMenuAt(null)}>
+                  {label}
                 </NavLink>
+              </li>
+            ))}
+            {isLoggedIn && (
+              <li>
+                <button type="button" onClick={logout} className={navLinkClass({ isActive: false })}>
+                  Logout
+                </button>
               </li>
             )}
           </ul>
-        </div>
-      )}
-    </div>
+        </nav>
+      </div>
+    </header>
   );
-};
-
-export default Navbar;
+}

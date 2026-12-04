@@ -1,4 +1,3 @@
-import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Scholars from './components/Scholars';
@@ -42,10 +41,10 @@ export default function App() {
         <Route
           path="/"
           element={
-            <>
+            <main>
               <Hero />
               <HomeContent />
-            </>
+            </main>
           }
         />
         <Route path="/announcements" element={<AnnouncementsPage />} />

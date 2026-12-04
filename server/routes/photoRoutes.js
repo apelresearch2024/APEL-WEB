@@ -1,25 +1,32 @@
 import express from 'express';
 import multer from 'multer';
 import path from 'path';
-import fs from 'fs';
-import { fileURLToPath } from 'url';
+import { protect } from '../middleware/authMiddleware.js';
 import Photo from '../models/Photos.js';
 import { uploadPdfToDrive,deleteFileFromDrive} from '../config/driveService.js';
 const photoRouter = express.Router();
-const fileFilter = (req, file, cb) => {
-    const allowedTypes = /jpeg|jpg|png|webp/;
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
-    
-    if (extname && mimetype) {
-        return cb(null, true);
-    } else {
-        cb(new Error('Only system formats (.jpeg, .jpg, .png, .webp) are allowed.'));
-    }
+const allowedExtensions = {
+    'image/jpeg': ['.jpg', '.jpeg'],
+    'image/png': ['.png'],
+    'image/webp': ['.webp'],
 };
-const upload = multer({ storage: multer.memoryStorage(),fileFilter: fileFilter });
+const uploadImage = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 2 },
+    fileFilter(req, file, callback) {
+        const extension = path.extname(file.originalname).toLowerCase();
+        if (allowedExtensions[file.mimetype]?.includes(extension)) return callback(null, true);
+        return callback(new Error('Choose a JPEG, PNG, or WebP image.'));
+    },
+}).single('image');
 
-// ================= API ENDPOINTS =================
+function receivePhoto(req, res, next) {
+    uploadImage(req, res, (error) => {
+        if (!error) return next();
+        const message = error.code === 'LIMIT_FILE_SIZE' ? 'Photo exceeds the 5 MB upload limit.' : 'Could not read the image upload.';
+        return res.status(400).json({ success: false, message });
+    });
+}
 
 // GET
 photoRouter.get('/', async (req, res) => {
@@ -32,10 +39,16 @@ photoRouter.get('/', async (req, res) => {
 });
 
 // POST 
-photoRouter.post('/upload', upload.single('image'), async (req, res) => {
+photoRouter.post('/upload', protect, receivePhoto, async (req, res) => {
     try {
         if (!req.file) {
             return res.status(400).json({ success: false, message: 'No file provided.' });
+        }
+
+        const caption = typeof req.body.caption === 'string' ? req.body.caption.trim() : '';
+        const category = req.body.category || 'facility';
+        if (caption.length > 120 || !['facility', 'lab-life'].includes(category)) {
+            return res.status(400).json({ success: false, message: 'Check the photo caption and category.' });
         }
 
         const driveData = await uploadPdfToDrive(
@@ -46,9 +59,18 @@ photoRouter.post('/upload', upload.single('image'), async (req, res) => {
 
         const newPhoto = new Photo({ 
             url: driveData.webViewLink, 
-            driveId: driveData.id    
+            driveId: driveData.id,
+            caption,
+            category,
         });
-        await newPhoto.save();
+        try {
+            await newPhoto.save();
+        } catch (error) {
+            await deleteFileFromDrive(driveData.id).catch((cleanupError) => {
+                console.error('Could not remove the unsaved gallery file:', cleanupError.message);
+            });
+            throw error;
+        }
 
         res.status(201).json({ success: true, data: newPhoto });
     } catch (err) {
@@ -57,7 +79,7 @@ photoRouter.post('/upload', upload.single('image'), async (req, res) => {
 });
 
 // DELETE 
-photoRouter.delete('/:id', async (req, res) => {
+photoRouter.delete('/:id', protect, async (req, res) => {
     try {
         const photo = await Photo.findById(req.params.id);
         if (!photo) return res.status(404).json({ success: false, message: 'Record not found.' });

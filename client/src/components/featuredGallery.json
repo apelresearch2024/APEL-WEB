@@ -1,0 +1,51 @@
+[
+  {
+    "_id": "8kw-active-front-end",
+    "url": "/gallery-media/8kw-active-front-end-thumb.webp",
+    "largeUrl": "/gallery-media/8kw-active-front-end.webp",
+    "caption": "8 kW active front-end converter",
+    "category": "facility"
+  },
+  {
+    "_id": "unicon-board",
+    "url": "/gallery-media/unicon-board-thumb.webp",
+    "largeUrl": "/gallery-media/unicon-board.webp",
+    "caption": "UniCon control board",
+    "category": "facility"
+  },
+  {
+    "_id": "30kw-converter-rendering",
+    "url": "/gallery-media/30kw-converter-rendering-thumb.webp",
+    "largeUrl": "/gallery-media/30kw-converter-rendering.webp",
+    "caption": "30 kW converter design rendering",
+    "category": "facility"
+  },
+  {
+    "_id": "energy-router-rendering",
+    "url": "/gallery-media/energy-router-rendering-thumb.webp",
+    "largeUrl": "/gallery-media/energy-router-rendering.webp",
+    "caption": "Energy router design rendering",
+    "category": "facility"
+  },
+  {
+    "_id": "apel-charger-rendering",
+    "url": "/gallery-media/apel-charger-rendering-thumb.webp",
+    "largeUrl": "/gallery-media/apel-charger-rendering.webp",
+    "caption": "APEL charger design rendering",
+    "category": "facility"
+  },
+  {
+    "_id": "coep-tech-visit",
+    "url": "/gallery-media/coep-tech-visit-thumb.webp",
+    "largeUrl": "/gallery-media/coep-tech-visit.webp",
+    "caption": "Visit to COEP Technological University",
+    "category": "lab-life"
+  },
+  {
+    "_id": "team-get-together",
+    "url": "/gallery-media/team-get-together-thumb.webp",
+    "largeUrl": "/gallery-media/team-get-together.webp",
+    "caption": "APEL team get-together",
+    "category": "lab-life"
+  }
+]
