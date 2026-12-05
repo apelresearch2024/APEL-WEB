@@ -54,7 +54,7 @@ const Scholars = () => {
       { id: 'anrf/jrf', label: 'ANRF/JRF Research Fellows', matches: ['anrf', 'anrf-jrf', 'jrf', 'jrf.'] },
       { id: 'project-associate', label: 'Project Associates', matches: ['project-associate', 'project associate'] },
       { id: 'btp_iop', label: 'BTP / IOP Projects', matches: ['btp', 'btp.', 'iop', 'iop.'] },
-      { id: 'interns', label: 'Research Interns', matches: ['intern', 'intern.'] },
+      { id: 'interns', label: 'Project Staff/Research Intern', matches: ['intern', 'project staff'] },
       { id: 'others', label: 'Other Project Staff', matches: [] }
     ];
 
